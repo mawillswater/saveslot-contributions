@@ -563,7 +563,7 @@ expenses r_01JC… 整行删除：date、category 只来自这句话
 | `saveslot_write` | 记下、更新或更正用户的记录 | Save, update or correct this user's records |
 | `saveslot_resolve` | 按用户的决定处理等他决定的事项 | Apply this user's decision on something waiting for them |
 | `saveslot_schema_draft` | 开始记录一类新事情，或调整已有记录的结构 | Track a new kind of thing, or restructure an existing one |
-| `saveslot_channels` | 查看用户接入了哪些数据来源 | See the data sources this user has connected |
+| `saveslot_channels` | 查看可连接和已连接的数据来源 | Discover connectable data sources and list connected sources |
 | `saveslot_delete` | 预览之后删除用户的原话 | Delete what this user said, after a preview |
 
 每个工具都显式给出 `readOnlyHint`、`destructiveHint`、`openWorldHint` 三个值，读工具的 `destructiveHint: false` 也写出来：有的宿主要求每个值都显式。会改数据的工具一律标 `destructiveHint: true`：宿主把能覆盖、更正或撤销当前值的操作都算破坏性，能回退本身不改变这一点；saveslot 保留的历史与回退是另一层保护，不靠这个注解表达。
@@ -642,7 +642,7 @@ expenses r_01JC… 整行删除：date、category 只来自这句话
 | `saveslot_resolve` | 处理一个待处理事项；可选的处理方式在详情与回执里给出，只列这个连接能用的（冲突、待确认、〔P2 起〕已标记要 `saveslot.write`，schema 变更要 `saveslot.schema`，〔P3 起〕撤回删除要 `saveslot.delete`），用了不能用的报 `insufficient_scope`。slot 设定撤回、撤销别人写下的值要用户确认时，会去掉别人写下的值的确认与处理只有用户本人能做（在命令行里，或以用户身份登录的客户端里），详情里标明；`reject` 照常能做。`confirm` 让提议生效，`reject` 不生效、当前值不变、提议留在历史里，schema 变更的 `reject` 放弃这份草稿。处理过的事项不会重开：改了主意就照常写入要的值。〔P3 起〕撤回删除会把删掉的东西放回来。返回事项、所做的处理与新的事项版本，以及这次处理引起的写入（每行带新的 `ver`） |
 | `saveslot_schema_draft` | 用一份 schema 文档新建 slot，或改已有 slot 的 schema。**一条行为要求**：先把草稿（每张表、它的字段与单位）给用户看，他同意后才调用；他明说要的空 slot、他自己选了并看到了表的模板除外，那是他已经同意的（4.3「例外一」）。新 slot 编译通过即生效；按 slot 策略自动生效的改动（新增表、说明、别名、放宽约束）也当场生效，之后都没有确认这一步；其余（改名、删表）作为 `schema_change` 事项等着，用 `saveslot_resolve` 确认或拒绝。改已有 slot 时交 `saveslot_catalog` 以 `level: "schema"` 给出的文档，ID 与 `base_version` 原样保留；表还没写过数据时，可以在文档里直接改它的时间类型、键与引用。只有范围为全部 slot 的连接能新建 slot，改一个 slot 要它的每张表都在范围内。新建 slot 时写一句 slot 的说明（记什么、不记什么），别的 Agent 靠它分清写进哪个 slot。带单位的字段用单位词表里的代码，每分钟的次数（如心率）写 `/min`。返回编译后的各表与 schema 版本；改已有 slot 时返回逐项改动，以及已生效还是在等确认；〔有 saveslot.write〕写入时带上这个 `sv`。〔P4 起〕改已有 slot 全面开放后另说清：返回每项改动的类别与影响预览；不改动已有数据的小改动按 slot 策略自动生效、其余生成待确认事项；新提交的草稿取代尚未确认的旧草稿 |
 | `saveslot_delete` | 执行一次已预览的删除，参数是 `deletion_preview` 返回的 `dc_…`。删除去掉这些原话和由它们得出的一切值，其余记录按剩下的来源重算。**一条行为要求**：执行前让用户确认预览里的范围（4.3「例外二」）。预览与回执列出删除后仍保留、但不再支撑任何数据的源数据，要一并忘掉就把它们也列入删除。确认后 24 小时内可撤回，回执给出撤回方法。〔有 saveslot.write〕记录不该存在而原话可以保留时，用 `saveslot_write` 的 `revoke` |
-| `saveslot_channels` | 列出用户账户下的通道（数据来自的设备与服务）：连上没有、最近一次同步与是否失败、没连上的去哪里连、能给哪些表；给了 `channel` 时列出它的表：字段、时间字段、结构版本、加成外部只读表要用的 `target`，以及已经指向它的外部只读表（通道的结构比它们新时标出）。不读任何记录：外部只读表的行与别的表一样读。用户问接入了哪些数据、或要找一张表的 `target` 时用它。〔有 saveslot.schema〕每张表带现成的 `target` 与 `link`：一份 `saveslot_schema_draft`、每张表一项，就把整个通道加进一个 slot |
+| `saveslot_channels` | 列出用户账户下已连接和可连接的数据来源（通道）、连接状态和可提供的表。有同步信息时显示最近同步时间和是否失败，未连接的来源有连接链接时返回 `connect_at`。给了 `channel` 时列出它的表：字段、时间字段、结构版本、加成外部只读表要用的 `target`，以及已经指向它的外部只读表（通道的结构比它们新时标出）。不读任何记录：外部只读表的行与别的表一样读。查找可连接的数据来源、查看哪些已经连接，或查找一张表的 `target` 时用它。〔有 saveslot.schema〕每张表带现成的 `target` 与 `link`：一份 `saveslot_schema_draft`、每张表一项，就把整个通道加进一个 slot |
 
 **两道闸要保持比别的句子重**：新建 slot 与自动生效的改动没有待确认这一道。`instructions` 里「新建 slot」「改 slot 的结构」两段要求先给用户看、他同意后才提交，是收到 `instructions` 的宿主上的闸；`saveslot_schema_draft` 描述里的那条是不交出 `instructions` 的宿主上的闸（对照配置下 5c、5e 把它换成只写事实时多数运行提前提交，保留它时没有，10-evals 第 15.2 节）。改措辞时两处都不能删、不能弱化，描述里的那条也不能换成只写事实。他明说要的空 slot 与他自己选了并看到了表的模板，同意已经在他的话或他的选择里，这两种两处都不再另问，其余照旧。
 
